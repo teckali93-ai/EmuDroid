@@ -11,25 +11,18 @@
         <path
             android:fillColor="#6366F1"
             android:pathData="M26,22h12v12H26z" />
-        <circle
+        <!-- círculos substituídos por paths (compatível com minSdk 21) -->
+        <path
             android:fillColor="#6366F1"
-            android:cx="34"
-            android:cy="28"
-            android:r="3" />
-        <circle
+            android:pathData="M37,28a3,3 0 1,1 -6,0a3,3 0 1,1 6,0z" />
+        <path
             android:fillColor="#6366F1"
-            android:cx="40"
-            android:cy="28"
-            android:r="3" />
-        <circle
+            android:pathData="M43,28a3,3 0 1,1 -6,0a3,3 0 1,1 6,0z" />
+        <path
             android:fillColor="#6366F1"
-            android:cx="34"
-            android:cy="34"
-            android:r="3" />
-        <circle
+            android:pathData="M37,34a3,3 0 1,1 -6,0a3,3 0 1,1 6,0z" />
+        <path
             android:fillColor="#6366F1"
-            android:cx="40"
-            android:cy="34"
-            android:r="3" />
+            android:pathData="M43,34a3,3 0 1,1 -6,0a3,3 0 1,1 6,0z" />
     </group>
 </vector>

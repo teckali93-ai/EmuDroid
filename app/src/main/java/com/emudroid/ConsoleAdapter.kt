@@ -39,7 +39,7 @@ class ConsoleAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = items[position]
         val console = item.console
-        holder.strip.backgroundColor = console.color
+        holder.strip.setBackgroundColor(console.color)
         holder.name.text = console.name
         holder.count.text = context.getString(R.string.games_count, item.gameCount)
         val drawable = DrawableCompat.wrap(holder.icon.drawable).mutate()

@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity() {
         val hasFolder = repository.folderUri != null
         binding.emptyState.visibility = if (hasFolder) View.GONE else View.VISIBLE
         binding.recyclerConsoles.visibility = if (hasFolder) View.VISIBLE else View.GONE
-        binding.fabChooseFolder.text = if (hasFolder) getString(R.string.change_folder) else getString(R.string.choose_folder)
+        // FAB não tem texto; a ação é a mesma (escolher/trocar pasta)
         if (!hasFolder) return
 
         scope.launch {

@@ -1,5 +1,7 @@
 package com.emudroid.emulator
 
+import com.emudroid.Console
+
 /**
  * Interface de um núcleo de emulação plugável.
  *
@@ -29,7 +31,7 @@ interface EmulatorCore {
     val displayWidth: Int
     val displayHeight: Int
 
-    /** Envia pressionamento de tecla para o emulado (chip-8 keypad 0x0..0xF, botões genéricos, etc.). */
+    /** Envia pressionamento de tecla para o emulado. */
     fun keyDown(key: Int)
 
     fun keyUp(key: Int)

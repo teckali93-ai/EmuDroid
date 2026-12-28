@@ -3,7 +3,7 @@ package com.emudroid
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.DocumentFile
+import android.os.Environment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -12,7 +12,11 @@ import java.util.*
 
 class RomRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("emudroid_prefs", Context.MODE_PRIVATE)
-    private const val KEY_FOLDER = "folder_uri"
+
+    companion object {
+        const val KEY_FOLDER = "folder_uri"
+        const val SAVE_SLOTS = 4
+    }
 
     /** URI da pasta escolhida pelo usuario (persistida entre reinicializacoes). */
     var folderUri: String?
@@ -40,17 +44,19 @@ class RomRepository(private val context: Context) {
     suspend fun scan(): Map<Console, List<RomFile>> {
         val uri = folderUri ?: return emptyMap()
         return withContext(Dispatchers.Default) {
-            val doc = DocumentFile.fromTreeUri(context, Uri.parse(uri)) ?: return@withContext emptyMap()
+            val doc = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, Uri.parse(uri)) ?: return@withContext emptyMap()
             val files = mutableListOf<RomFile>()
             collect(doc, files)
-            files
-                .groupBy { it.console }
-                .toSortedMapBy { it.key.name }
-                .mapValues { it.value.sortedBy { it.name.lowercase() } }
+            val grouped = files.groupBy { it.console }
+            val result = linkedMapOf<Console, List<RomFile>>()
+            for (key in grouped.keys.sortedBy { it.name }) {
+                result[key] = grouped[key]!!.sortedBy { it.name.lowercase() }
+            }
+            return@withContext result
         }
     }
 
-    private fun collect(doc: DocumentFile, out: MutableList<RomFile>) {
+    private fun collect(doc: androidx.documentfile.provider.DocumentFile, out: MutableList<RomFile>) {
         for (file in doc.listFiles() ?: emptyArray()) {
             if (file.isDirectory) {
                 collect(file, out)
@@ -87,7 +93,7 @@ class RomRepository(private val context: Context) {
         slotFile(console, game, slot).exists()
 
     fun listSaveSlots(console: Console, game: RomFile): List<Int> =
-        (1..4).filter { hasSave(console, game, it) }
+        (1..SAVE_SLOTS).filter { hasSave(console, game, it) }
 
     fun saveDate(console: Console, game: RomFile, slot: Int): Long =
         slotFile(console, game, slot).lastModified()
@@ -107,7 +113,7 @@ class RomRepository(private val context: Context) {
 
     /** Marca um save (compatibilidade com versoes anteriores). */
     fun writeSaveMarker(console: Console, game: RomFile, slot: Int) {
-        saveStateBytes(console, game, slot, "emudroid-save\n".toByteArray(Charsets.UTF_8))
+        saveStateBytes(console, game, slot, "emudroid-save\n".toByteArray(Charset.forName("UTF-8")))
     }
 
     fun clearSave(console: Console, game: RomFile, slot: Int): Boolean =

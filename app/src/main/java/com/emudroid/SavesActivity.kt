@@ -56,9 +56,9 @@ class SavesActivity : AppCompatActivity() {
                 repository.clearSave(console, game, slot)
                 Toast.makeText(this, R.string.deleted_ok, Toast.LENGTH_SHORT).show()
             } else {
-                repository.writeSaveMarker(console, game, slot)
-                val when = DateFormat.getDateTimeInstance().format(Date())
-                Toast.makeText(this, getString(R.string.saved_ok, when), Toast.LENGTH_SHORT).show()
+                repository.saveStateBytes(console, game, slot, "emudroid-save\n".toByteArray())
+                val savedWhen = DateFormat.getDateTimeInstance().format(Date())
+                Toast.makeText(this, getString(R.string.saved_ok, savedWhen), Toast.LENGTH_SHORT).show()
             }
             loadSlots()
         }

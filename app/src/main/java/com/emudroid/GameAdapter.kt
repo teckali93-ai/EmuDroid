@@ -1,7 +1,6 @@
 package com.emudroid
 
 import android.content.Context
-import android.text.Formatter
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -42,8 +41,8 @@ class GameAdapter(
         val console = game.console
         holder.name.text = game.baseName
         holder.chip.text = console.name
-        holder.chipColor.backgroundColor = console.color
-        holder.size.text = Formatter.formatShortFileSize(context, game.size)
+        holder.chipColor.setBackgroundColor(console.color)
+        holder.size.text = android.text.format.Formatter.formatShortFileSize(context, game.size)
         val drawable = DrawableCompat.wrap(holder.icon.drawable).mutate()
         DrawableCompat.setTint(drawable, console.color)
         holder.icon.setImageDrawable(drawable)

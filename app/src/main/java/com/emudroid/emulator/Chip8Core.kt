@@ -1,6 +1,7 @@
 package com.emudroid.emulator
 
 import com.emudroid.Console
+import com.emudroid.Consoles
 import kotlin.random.Random
 
 /**
@@ -24,13 +25,13 @@ class Chip8Core : EmulatorCore {
     private var sp: Int = 0
     private var delayTimer: Int = 0
     private var soundTimer: Int = 0
-    private val display = IntArray(64 * 32)   // 0 ou 0xFFFFFFFF
+    override val display = IntArray(64 * 32)   // 0 ou 0xFFFFFFFF
     private val keys = BooleanArray(16)
 
     private var drawFlag: Boolean = false
 
-    // Sprites de fonte embutidos (0x0 - 0xF), cada um 5 bytes
-    private val fontSet = byteArrayOf(
+    // Sprites de fonte embutidos (0x0 - 0xF), cada um 5 bytes (valores como Int para evitar overflow de Byte)
+    private val fontSet = intArrayOf(
         0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
         0x20, 0x60, 0x20, 0x20, 0x70, // 1
         0xF0, 0x10, 0xF0, 0x80, 0xF0, // 2
@@ -69,7 +70,7 @@ class Chip8Core : EmulatorCore {
         drawFlag = false
 
         // carrega fonte na memória (0x000-0x0F0)
-        for (i in fontSet.indices) memory[i] = fontSet[i]
+        for (i in fontSet.indices) memory[i] = fontSet[i].toByte()
     }
 
     override fun loadRom(bytes: ByteArray): Boolean {
@@ -81,7 +82,6 @@ class Chip8Core : EmulatorCore {
 
     override fun runFrame() {
         // emula instruções até o próximo "tick" de display
-        // Chip-8 não tem tempo fixo; rodamos um batch de instruções por frame
         for (cycle in 0 until 10) {
             if (pc >= 4096 - 1) break
             val opcode = (memory[pc].toInt() and 0xFF) shl 8 or (memory[pc + 1].toInt() and 0xFF)
@@ -89,7 +89,6 @@ class Chip8Core : EmulatorCore {
             execute(opcode)
         }
 
-        // decrementa timers (simplificado: a cada frame)
         if (delayTimer > 0) delayTimer--
         if (soundTimer > 0) soundTimer--
     }
@@ -107,7 +106,7 @@ class Chip8Core : EmulatorCore {
                         pc = stack[sp]
                     }
                 }
-                else -> {} // 0x0NNN: chama máquina de 172 (ignorado)
+                else -> {}
             }
             0x1000 -> { // 0x1NNN: jump
                 pc = opcode and 0x0FFF
@@ -143,51 +142,51 @@ class Chip8Core : EmulatorCore {
                 V[x] = (V[x] + (opcode and 0xFF)) and 0xFF
             }
             0x8000 -> when (opcode and 0x000F) {
-                0x0 -> { // 0x8XY0: Vx = Vy
+                0x0 -> {
                     val x = (opcode shr 8) and 0xF
                     val y = (opcode shr 4) and 0xF
                     V[x] = V[y]
                 }
-                0x1 -> { // 0x8XY1: Vx |= Vy
+                0x1 -> {
                     val x = (opcode shr 8) and 0xF
                     val y = (opcode shr 4) and 0xF
                     V[x] = (V[x] or V[y]) and 0xFF
                 }
-                0x2 -> { // 0x8XY2: Vx &= Vy
+                0x2 -> {
                     val x = (opcode shr 8) and 0xF
                     val y = (opcode shr 4) and 0xF
                     V[x] = (V[x] and V[y]) and 0xFF
                 }
-                0x3 -> { // 0x8XY3: Vx ^= Vy
+                0x3 -> {
                     val x = (opcode shr 8) and 0xF
                     val y = (opcode shr 4) and 0xF
                     V[x] = (V[x] xor V[y]) and 0xFF
                 }
-                0x4 -> { // 0x8XY4: Vx += Vy, VF = carry
+                0x4 -> {
                     val x = (opcode shr 8) and 0xF
                     val y = (opcode shr 4) and 0xF
                     val sum = V[x] + V[y]
                     V[0xF] = if (sum > 0xFF) 1 else 0
                     V[x] = sum and 0xFF
                 }
-                0x5 -> { // 0x8XY5: Vx -= Vy, VF = borrow
+                0x5 -> {
                     val x = (opcode shr 8) and 0xF
                     val y = (opcode shr 4) and 0xF
                     V[0xF] = if (V[x] > V[y]) 1 else 0
                     V[x] = (V[x] - V[y]) and 0xFF
                 }
-                0x6 -> { // 0x8XY6: Vx >>= 1, VF = LSB
+                0x6 -> {
                     val x = (opcode shr 8) and 0xF
                     V[0xF] = V[x] and 0x1
                     V[x] = V[x] ushr 1
                 }
-                0x7 -> { // 0x8XY7: Vx = Vy - Vx, VF = borrow
+                0x7 -> {
                     val x = (opcode shr 8) and 0xF
                     val y = (opcode shr 4) and 0xF
                     V[0xF] = if (V[y] > V[x]) 1 else 0
                     V[x] = (V[y] - V[x]) and 0xFF
                 }
-                0xE -> { // 0x8XYE: Vx <<= 1, VF = MSB
+                0xE -> {
                     val x = (opcode shr 8) and 0xF
                     V[0xF] = (V[x] shr 7) and 0x1
                     V[x] = (V[x] shl 1) and 0xFF
@@ -221,63 +220,62 @@ class Chip8Core : EmulatorCore {
                         if ((spriteByte and (0x80 ushr col).toInt()) != 0) {
                             val index = ((V[x] + col) % 64 + ((V[y] + row) % 32) * 64)
                             if (display[index] != 0) V[0xF] = 1
-                            display[index] = (display[index] xor 0xFFFFFFFF)
+                            display[index] = (display[index] xor -1)
                         }
                     }
                 }
                 drawFlag = true
             }
             0xE000 -> when (opcode and 0x00FF) {
-                0x009E -> { // 0xEX9E: skip se tecla Vx pressionada
+                0x009E -> {
                     val x = (opcode shr 8) and 0xF
                     if (keys[V[x]]) pc += 2
                 }
-                0x00A1 -> { // 0xEXA1: skip se tecla Vx não pressionada
+                0x00A1 -> {
                     val x = (opcode shr 8) and 0xF
                     if (!keys[V[x]]) pc += 2
                 }
                 else -> {}
             }
             0xF000 -> when (opcode and 0x00FF) {
-                0x0007 -> { // 0xFX07: Vx = delay timer
+                0x0007 -> {
                     val x = (opcode shr 8) and 0xF
                     V[x] = delayTimer
                 }
-                0x000A -> { // 0xFX0A: espera tecla (bloqueante simplificado)
+                0x000A -> {
                     val x = (opcode shr 8) and 0xF
-                    // não bloqueia: se nenhuma tecla, não avança PC (re-executa)
                     var pressed = -1
                     for (i in keys.indices) if (keys[i]) { pressed = i; break }
                     if (pressed >= 0) V[x] = pressed else pc -= 2
                 }
-                0x0015 -> { // 0xFX15: delay timer = Vx
+                0x0015 -> {
                     val x = (opcode shr 8) and 0xF
                     delayTimer = V[x]
                 }
-                0x0018 -> { // 0xFX18: sound timer = Vx
+                0x0018 -> {
                     val x = (opcode shr 8) and 0xF
                     soundTimer = V[x]
                 }
-                0x001E -> { // 0xFX1E: I += Vx
+                0x001E -> {
                     val x = (opcode shr 8) and 0xF
                     I = (I + V[x]) and 0x0FFF
                 }
-                0x0029 -> { // 0xFX29: I = sprite do caractere Vx
+                0x0029 -> {
                     val x = (opcode shr 8) and 0xF
                     I = (V[x] and 0xF) * 5
                 }
-                0x0033 -> { // 0xFX33: BCD de Vx em I, I+1, I+2
+                0x0033 -> {
                     val x = (opcode shr 8) and 0xF
                     val value = V[x]
                     memory[I] = (value / 100).toByte()
                     memory[I + 1] = ((value % 100) / 10).toByte()
                     memory[I + 2] = (value % 10).toByte()
                 }
-                0x0055 -> { // 0xFX55: salva V0..Vx em memória a partir de I
+                0x0055 -> {
                     val x = (opcode shr 8) and 0xF
                     for (i in 0..x) memory[I + i] = V[i].toByte()
                 }
-                0x0065 -> { // 0xFX65: carrega V0..Vx da memória a partir de I
+                0x0065 -> {
                     val x = (opcode shr 8) and 0xF
                     for (i in 0..x) V[i] = memory[I + i].toInt() and 0xFF
                 }
@@ -296,7 +294,6 @@ class Chip8Core : EmulatorCore {
     }
 
     override fun saveState(): ByteArray {
-        // serialização simples: V(16) + I(4) + pc(4) + stack(16*4) + sp(4) + timers(2) + keys(16 bits) + display(64*32 bits)
         val size = 16 + 4 + 4 + 64 + 4 + 2 + 2 + 256
         val buf = ByteArray(size)
         var off = 0
@@ -322,12 +319,10 @@ class Chip8Core : EmulatorCore {
         buf[off++] = (sp and 0xFF).toByte()
         buf[off++] = delayTimer.toByte()
         buf[off++] = soundTimer.toByte()
-        // keys: 16 bits em 2 bytes
         var keyBits = 0
-        for (i in keys.indices) if (keys[i]) keyBits or= (1 shl i)
+        for (i in keys.indices) if (keys[i]) keyBits = keyBits or (1 shl i)
         buf[off++] = (keyBits shr 8 and 0xFF).toByte()
         buf[off++] = (keyBits and 0xFF).toByte()
-        // display: cada pixel 1 bit, empacotado
         var bitIndex = 0
         for (i in display.indices) {
             if (display[i] != 0) {
@@ -344,27 +339,26 @@ class Chip8Core : EmulatorCore {
         if (data.size < 256) return false
         var off = 0
         for (i in 0..15) { V[i] = data[off].toInt() and 0xFF; off++ }
-        I = (data[off].toInt() and 0xFF) shl 24 or (data[off+1].toInt() and 0xFF) shl 16 or
-            (data[off+2].toInt() and 0xFF) shl 8 or (data[off+3].toInt() and 0xFF); off += 4
-        pc = (data[off].toInt() and 0xFF) shl 24 or (data[off+1].toInt() and 0xFF) shl 16 or
-            (data[off+2].toInt() and 0xFF) shl 8 or (data[off+3].toInt() and 0xFF); off += 4
+        I = (data[off].toInt() and 0xFF) shl 24 or (data[off + 1].toInt() and 0xFF) shl 16 or
+            (data[off + 2].toInt() and 0xFF) shl 8 or (data[off + 3].toInt() and 0xFF); off += 4
+        pc = (data[off].toInt() and 0xFF) shl 24 or (data[off + 1].toInt() and 0xFF) shl 16 or
+            (data[off + 2].toInt() and 0xFF) shl 8 or (data[off + 3].toInt() and 0xFF); off += 4
         for (i in 0..15) {
-            stack[i] = (data[off].toInt() and 0xFF) shl 24 or (data[off+1].toInt() and 0xFF) shl 16 or
-                (data[off+2].toInt() and 0xFF) shl 8 or (data[off+3].toInt() and 0xFF); off += 4
+            stack[i] = (data[off].toInt() and 0xFF) shl 24 or (data[off + 1].toInt() and 0xFF) shl 16 or
+                (data[off + 2].toInt() and 0xFF) shl 8 or (data[off + 3].toInt() and 0xFF); off += 4
         }
-        sp = (data[off].toInt() and 0xFF) shl 24 or (data[off+1].toInt() and 0xFF) shl 16 or
-            (data[off+2].toInt() and 0xFF) shl 8 or (data[off+3].toInt() and 0xFF); off += 4
+        sp = (data[off].toInt() and 0xFF) shl 24 or (data[off + 1].toInt() and 0xFF) shl 16 or
+            (data[off + 2].toInt() and 0xFF) shl 8 or (data[off + 3].toInt() and 0xFF); off += 4
         delayTimer = data[off++].toInt() and 0xFF
         soundTimer = data[off++].toInt() and 0xFF
-        val keyBits = (data[off].toInt() and 0xFF) shl 8 or (data[off+1].toInt() and 0xFF); off += 2
+        val keyBits = (data[off].toInt() and 0xFF) shl 8 or (data[off + 1].toInt() and 0xFF); off += 2
         for (i in 0 until 16) keys[i] = (keyBits and (1 shl i)) != 0
-        // display
         for (i in display.indices) display[i] = 0
         var bitIndex = 0
         while (off < data.size && bitIndex < display.size) {
             val byteIdx = bitIndex shr 3
             val bitIdx = bitIndex and 0x7
-            if ((data[off + byteIdx].toInt() and (1 shl bitIdx)) != 0) display[bitIndex] = 0xFFFFFFFF
+            if ((data[off + byteIdx].toInt() and (1 shl bitIdx)) != 0) display[bitIndex] = -1
             bitIndex++
         }
         drawFlag = true

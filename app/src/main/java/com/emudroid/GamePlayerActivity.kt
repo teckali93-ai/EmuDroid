@@ -1,6 +1,7 @@
 package com.emudroid
 
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -26,7 +27,7 @@ class GamePlayerActivity : AppCompatActivity() {
     private var core: EmulatorCore? = null
     private var bitmap: Bitmap? = null
     private val frameHandler = Handler(Looper.getMainLooper())
-    private var frameRunnable: Runnable = {}
+    private var frameRunnable: Runnable = Runnable { }
     private var isRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,25 +46,93 @@ class GamePlayerActivity : AppCompatActivity() {
         binding.chipConsoleOverlay.text = console.name
         binding.chipConsoleOverlay.setTextColor(console.color)
 
-        // Tenta criar o núcleo de emulação para este console
-        val result = CoreFactory.createFor(console)
-        core = when (result) {
-            is CoreResult.CoreAvailable -> result.core
-            is CoreResult.Error -> {
-                binding.textNoCore.text = result.message
+        // ---------- Chip-8: emulação embutida (funciona agora, sem NDK) ----------
+        if (console.id == "chip8") {
+            val result = CoreFactory.createFor(console)
+            core = if (result is CoreResult.CoreAvailable) result.core else null
+            if (core != null) {
+                setupChip8Controls()
+                loadRomAndStart()
+            } else {
+                binding.textNoCore.text = "Núcleo Chip-8 não disponível"
                 binding.textNoCore.visibility = View.VISIBLE
                 binding.emuDisplay.visibility = View.GONE
                 binding.controlsPanel.visibility = View.GONE
-                null
             }
-            is CoreResult.NoCoreAvailable -> null
+            return
         }
 
-        if (core != null) {
-            loadRomAndStart()
-        }
+        // ---------- Outros consoles: lançar no RetroArch (núcleos libretro) ----------
+        binding.textNoCore.visibility = View.GONE
+        binding.emuDisplay.visibility = View.GONE
+        binding.controlsPanel.visibility = View.GONE
 
-        // Teclado hexadecimal do Chip-8 (0x1..0xF, 0x0)
+        launchViaRetroArch()
+    }
+
+    override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean {
+        if (item.itemId == android.R.id.home) {
+            stopEmulator()
+            finish()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        stopEmulator()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (core != null && !isRunning) {
+            startFrameLoop()
+        }
+    }
+
+    override fun onDestroy() {
+        stopEmulator()
+        core?.release()
+        super.onDestroy()
+    }
+
+    /** Tenta abrir o jogo no RetroArch instalado no celular com o núcleo libretro do console. */
+    private fun launchViaRetroArch() {
+        if (RetroArchLauncher.isInstalled(this)) {
+            val ok = RetroArchLauncher.launch(this, console, RomFile(gameUri, gameName, console, 0, 0))
+            if (ok) {
+                finish() // o RetroArch assume a tela
+            } else {
+                showNotInstalled()
+            }
+        } else {
+            showNotInstalled()
+        }
+    }
+
+    private fun showNotInstalled() {
+        AlertDialog.Builder(this)
+            .setTitle("Instale o RetroArch")
+            .setMessage(
+                "Para jogar ${console.name}, instale o RetroArch (Play Store ou F-Droid) " +
+                "e adicione o núcleo correspondente dentro dele. O EmuDroid abrirá o ROM automaticamente."
+            )
+            .setPositiveButton("Instalar RetroArch") { _, _ ->
+                val store = Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.retroarch")
+                )
+                startActivity(store)
+            }
+            .setNegativeButton("Fechar") { _, _ -> finish() }
+            .setCancelable(false)
+            .show()
+    }
+
+    // ==================== Chip-8 embutido (abaixo) ====================
+
+    private fun setupChip8Controls() {
         val keyIds = intArrayOf(
             R.id.key_1, R.id.key_2, R.id.key_3, R.id.key_c,
             R.id.key_4, R.id.key_5, R.id.key_6, R.id.key_d,
@@ -95,36 +164,12 @@ class GamePlayerActivity : AppCompatActivity() {
             }
         }
 
-        binding.btn_emu_save.setOnClickListener { promptAndSave() }
-        binding.btn_emu_load.setOnClickListener { promptAndLoad() }
-        binding.btn_emu_close.setOnClickListener { stopEmulator(); finish() }
-    }
-
-    override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean {
-        if (item.itemId == android.R.id.home) {
-            stopEmulator()
-            finish()
-            return true
-        }
-        return super.onOptionsItemSelected(item)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        stopEmulator()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (core != null && !isRunning) {
-            startFrameLoop()
-        }
-    }
-
-    override fun onDestroy() {
-        stopEmulator()
-        core?.release()
-        super.onDestroy()
+        val btnSave = binding.root.findViewById<View>(R.id.btn_emu_save)
+        val btnLoad = binding.root.findViewById<View>(R.id.btn_emu_load)
+        val btnClose = binding.root.findViewById<View>(R.id.btn_emu_close)
+        btnSave.setOnClickListener { promptAndSave() }
+        btnLoad.setOnClickListener { promptAndLoad() }
+        btnClose.setOnClickListener { stopEmulator(); finish() }
     }
 
     private fun loadRomAndStart() {
@@ -162,19 +207,22 @@ class GamePlayerActivity : AppCompatActivity() {
         val c = core!!
         val width = c.displayWidth
         val height = c.displayHeight
-        bitmap = Bitmap.createBitmap(c.display.toTypedArray(), width, height, Bitmap.Config.ARGB_8888)
+        val pixels: IntArray = c.display.copyOf()
+        bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
         binding.emuDisplay.setImageBitmap(bitmap)
 
-        frameRunnable = object : Runnable {
-            override fun run() {
-                if (!isRunning) return
-                c.runFrame()
-                val pixels = c.display.toTypedArray()
-                bitmap?.setPixels(pixels, 0, width, 0, 0, width, height)
-                binding.emuDisplay.invalidate()
-                frameHandler.postDelayed(this, 16) // ~60 fps
-            }
+        frameRunnable = Runnable {
+            runFrameLoop(c, width, height)
         }
+        frameHandler.postDelayed(frameRunnable, 16) // ~60 fps
+    }
+
+    private fun runFrameLoop(c: EmulatorCore, width: Int, height: Int) {
+        if (!isRunning) return
+        c.runFrame()
+        val pixels: IntArray = c.display.copyOf()
+        bitmap?.setPixels(pixels, 0, width, 0, 0, width, height)
+        binding.emuDisplay.invalidate()
         frameHandler.postDelayed(frameRunnable, 16)
     }
 
