@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- IDs compartilhados dos botões de controle touch (reutilizados nos layouts de cada console) -->
+    <item type="id" name="btn_up" />
+    <item type="id" name="btn_down" />
+    <item type="id" name="btn_left" />
+    <item type="id" name="btn_right" />
+    <item type="id" name="btn_a" />
+    <item type="id" name="btn_b" />
+    <item type="id" name="btn_x" />
+    <item type="id" name="btn_y" />
+    <item type="id" name="btn_l1" />
+    <item type="id" name="btn_r1" />
+    <item type="id" name="btn_l2" />
+    <item type="id" name="btn_r2" />
+    <item type="id" name="btn_start" />
+    <item type="id" name="btn_select" />
+    <item type="id" name="btn_z" />
+    <item type="id" name="btn_c_up" />
+    <item type="id" name="btn_c_down" />
+    <item type="id" name="btn_c_left" />
+    <item type="id" name="btn_c_right" />
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.EmUdroid" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/emudroid_primary</item>
+        <item name="colorPrimaryContainer">@color/emudroid_primary_container</item>
+        <item name="colorSecondary">@color/emudroid_secondary</item>
+        <item name="colorTertiary">@color/emudroid_tertiary</item>
+        <item name="android:windowBackground">@color/emudroid_background</item>
+        <item name="materialButtonStyle">@style/Widget.EmUdroid.Button</item>
+    </style>
+
+    <style name="Widget.EmUdroid.Button" parent="Widget.Material3.Button">
+        <item name="cornerRadius">12dp</item>
+    </style>
+
+    <style name="Widget.EmUdroid.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="cornerRadius">12dp</item>
+    </style>
+</resources>

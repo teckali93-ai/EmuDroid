@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EmuDroid</string>
+
+    <string name="choose_folder">Escolher pasta</string>
+    <string name="change_folder">Trocar pasta</string>
+    <string name="rescan">Digitalizar novamente</string>
+
+    <string name="no_folder_title">EmuDroid — seus consoles no celular</string>
+    <string name="no_folder_sub">Escolha uma pasta com seus ROMs para começar</string>
+
+    <string name="console_header">Seus consoles</string>
+    <string name="games_count">%1$d jogos</string>
+    <string name="no_games">Nenhum jogo compatível encontrado</string>
+    <string name="no_games_sub">Adicione ROMs na pasta selecionada e toque em digitalizar novamente.</string>
+
+    <string name="search_hint">Buscar jogos…</string>
+    <string name="console_label">Console: %1$s</string>
+
+    <string name="open_with">Abrir arquivo com</string>
+    <string name="no_app">Nenhum aplicativo instalado para abrir este tipo de arquivo.</string>
+    <string name="launch_game">Iniciar jogo</string>
+    <string name="save_state">Salvar estado</string>
+    <string name="load_state">Carregar estado</string>
+    <string name="close">Fechar</string>
+    <string name="slot_title">Slot %1$d</string>
+    <string name="slot_empty">Vazio</string>
+    <string name="saved_ok">Estado salvo em %1$s</string>
+    <string name="loaded_ok">Estado carregado</string>
+    <string name="deleted_ok">Estado apagado</string>
+    <string name="empty_slot">Slot vazio</string>
+
+    <string name="saves_title">Estados salvos</string>
+    <string name="clear_folder">Limpar pasta selecionada</string>
+    <string name="about">Sobre o EmuDroid</string>
+    <string name="settings_title">Configurações</string>
+
+    <string name="about_text">EmuDroid — organizador e lançador de emuladores de consoles.
+
+Varre uma pasta, detecta os jogos e os agrupa por console: Atari 2600, NES, SNES, N64, Game Boy, Game Boy Color, GBA, Sega Mega Drive/Genesis, Master System, Game Gear, Sega CD, PlayStation 1, DreamCast, Arcade (MAME), Nintendo DS e PSP.
+
+Cada console tem seus próprios controles touch na tela, e cada jogo mantém seus slots de save individuais.
+
+Para rodar os jogos, instale um emulador compatível no celular — o EmuDroid abre o ROM nele. Núcleos de emulação próprios podem ser integrados em GamePlayerActivity (marcados com TODO).
+</string>
+</resources>

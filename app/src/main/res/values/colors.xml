@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema escuro Material You -->
+    <color name="emudroid_background">#09090B</color>
+    <color name="emudroid_surface">#18181B</color>
+    <color name="emudroid_surface_variant">#27272A</color>
+    <color name="emudroid_primary">#6366F1</color>
+    <color name="emudroid_primary_container">#4F46E5</color>
+    <color name="emudroid_secondary">#06B6D4</color>
+    <color name="emudroid_tertiary">#A855F7</color>
+    <color name="emudroid_on_primary">#FFFFFF</color>
+    <color name="emudroid_on_background">#EAEAEA</color>
+    <color name="emudroid_on_surface">#FAFAFA</color>
+    <color name="emudroid_outline">#3F3F46</color>
+    <color name="emudroid_error">#F43F5E</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black_overlay">#7A000000</color>
+
+    <!-- Cores dos consoles -->
+    <color name="console_atari2600">#EF4444</color>
+    <color name="console_nes">#22C55E</color>
+    <color name="console_snes">#A855F7</color>
+    <color name="console_n64">#0891B2</color>
+    <color name="console_gameboy">#6B7280</color>
+    <color name="console_gbc">#7C3AED</color>
+    <color name="console_gba">#F59E0B</color>
+    <color name="console_genesis">#EC4899</color>
+    <color name="console_master_system">#14B8A6</color>
+    <color name="console_game_gear">#8B5CF6</color>
+    <color name="console_sega_cd">#6366F1</color>
+    <color name="console_playstation">#EF4444</color>
+    <color name="console_dreamcast">#06B6D4</color>
+    <color name="console_arcade">#F43F5E</color>
+    <color name="console_nintendo_ds">#84CC16</color>
+    <color name="console_psp">#C026D3</color>
+    <color name="console_unknown">#94A3B8</color>
+</resources>

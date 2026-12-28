@@ -1,0 +1,105 @@
+package com.emudroid
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.*
+
+class RomRepository(private val context: Context) {
+    private val prefs = context.getSharedPreferences("emudroid_prefs", Context.MODE_PRIVATE)
+    private const val KEY_FOLDER = "folder_uri"
+
+    /** URI da pasta escolhida pelo usuario (persistida entre reinicializacoes). */
+    var folderUri: String?
+        get() = prefs.getString(KEY_FOLDER, null)
+        set(value) {
+            prefs.edit().putString(KEY_FOLDER, value).apply()
+        }
+
+    fun selectFolder(uri: Uri) {
+        context.contentResolver.takePersistableUriPermission(
+            uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION
+        )
+        folderUri = uri.toString()
+    }
+
+    fun clearFolder() {
+        prefs.edit().remove(KEY_FOLDER).apply()
+    }
+
+    /**
+     * Varre a pasta selecionada (recursivamente), detecta jogos e agrupa por console.
+     * Roda em thread de background.
+     */
+    suspend fun scan(): Map<Console, List<RomFile>> {
+        val uri = folderUri ?: return emptyMap()
+        return withContext(Dispatchers.Default) {
+            val doc = DocumentFile.fromTreeUri(context, Uri.parse(uri)) ?: return@withContext emptyMap()
+            val files = mutableListOf<RomFile>()
+            collect(doc, files)
+            files
+                .groupBy { it.console }
+                .toSortedMapBy { it.key.name }
+                .mapValues { it.value.sortedBy { it.name.lowercase() } }
+        }
+    }
+
+    private fun collect(doc: DocumentFile, out: MutableList<RomFile>) {
+        for (file in doc.listFiles() ?: emptyArray()) {
+            if (file.isDirectory) {
+                collect(file, out)
+            } else {
+                val name = file.name ?: continue
+                val console = ConsoleDetector.detect(name) ?: continue
+                out.add(
+                    RomFile(
+                        uri = file.uri?.toString() ?: "",
+                        name = name,
+                        console = console,
+                        size = file.length(),
+                        lastModified = file.lastModified()
+                    )
+                )
+            }
+        }
+    }
+
+    // ---------- Saves ----------
+
+    fun saveRoot(): File = context.getDir("emudroid_saves", Context.MODE_PRIVATE)
+
+    fun gameSaveDir(console: Console, game: RomFile): File {
+        val dir = File(saveRoot(), "${console.id}/${safeName(game.baseName)}")
+        dir.mkdirs()
+        return dir
+    }
+
+    fun slotFile(console: Console, game: RomFile, slot: Int): File =
+        File(gameSaveDir(console, game), "slot_$slot.sav")
+
+    fun hasSave(console: Console, game: RomFile, slot: Int): Boolean =
+        slotFile(console, game, slot).exists()
+
+    fun listSaveSlots(console: Console, game: RomFile): List<Int> =
+        (1..4).filter { hasSave(console, game, it) }
+
+    fun saveDate(console: Console, game: RomFile, slot: Int): Long =
+        slotFile(console, game, slot).lastModified()
+
+    /** Marca um save (arquivo marcador ate um nucleo de emulacao gravar dados reais). */
+    fun writeSaveMarker(console: Console, game: RomFile, slot: Int) {
+        val file = slotFile(console, game, slot)
+        file.parentFile.mkdirs()
+        file.outputStream().use { it.write("emudroid-save\n".toByteArray()) }
+    }
+
+    fun clearSave(console: Console, game: RomFile, slot: Int): Boolean =
+        slotFile(console, game, slot).delete()
+
+    private fun safeName(s: String): String = s.replace(Regex("[^A-Za-z0-9._-]"), "_")
+}
