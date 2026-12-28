@@ -20,4 +20,26 @@
     <item type="id" name="btn_c_down" />
     <item type="id" name="btn_c_left" />
     <item type="id" name="btn_c_right" />
+
+    <!-- Teclado hexadecimal do Chip-8 -->
+    <item type="id" name="key_1" />
+    <item type="id" name="key_2" />
+    <item type="id" name="key_3" />
+    <item type="id" name="key_c" />
+    <item type="id" name="key_4" />
+    <item type="id" name="key_5" />
+    <item type="id" name="key_6" />
+    <item type="id" name="key_d" />
+    <item type="id" name="key_7" />
+    <item type="id" name="key_8" />
+    <item type="id" name="key_9" />
+    <item type="id" name="key_e" />
+    <item type="id" name="key_a" />
+    <item type="id" name="key_0" />
+    <item type="id" name="key_b" />
+    <item type="id" name="key_f" />
+
+    <item type="id" name="btn_emu_save" />
+    <item type="id" name="btn_emu_load" />
+    <item type="id" name="btn_emu_close" />
 </resources>

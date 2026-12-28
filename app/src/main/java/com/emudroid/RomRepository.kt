@@ -7,6 +7,7 @@ import android.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.charset.Charset
 import java.util.*
 
 class RomRepository(private val context: Context) {
@@ -91,11 +92,22 @@ class RomRepository(private val context: Context) {
     fun saveDate(console: Console, game: RomFile, slot: Int): Long =
         slotFile(console, game, slot).lastModified()
 
-    /** Marca um save (arquivo marcador ate um nucleo de emulacao gravar dados reais). */
-    fun writeSaveMarker(console: Console, game: RomFile, slot: Int) {
+    /** Salva bytes brutos de estado de emulacao (slot 1..4). */
+    fun saveStateBytes(console: Console, game: RomFile, slot: Int, data: ByteArray) {
         val file = slotFile(console, game, slot)
         file.parentFile.mkdirs()
-        file.outputStream().use { it.write("emudroid-save\n".toByteArray()) }
+        file.outputStream().use { it.write(data) }
+    }
+
+    /** Carrega bytes brutos de estado de emulacao (slot 1..4), ou null se nao houver. */
+    fun loadStateBytes(console: Console, game: RomFile, slot: Int): ByteArray? {
+        val file = slotFile(console, game, slot)
+        return if (file.exists()) file.readBytes() else null
+    }
+
+    /** Marca um save (compatibilidade com versoes anteriores). */
+    fun writeSaveMarker(console: Console, game: RomFile, slot: Int) {
+        saveStateBytes(console, game, slot, "emudroid-save\n".toByteArray(Charsets.UTF_8))
     }
 
     fun clearSave(console: Console, game: RomFile, slot: Int): Boolean =

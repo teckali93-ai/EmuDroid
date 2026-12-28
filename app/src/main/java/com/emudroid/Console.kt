@@ -42,9 +42,10 @@ object Consoles {
     val arcade = Console("arcade", "Arcade (MAME)", setOf("zip", "chd"), "#F43F5E", ControlLayout.SIX_BUTTON)
     val nintendoDs = Console("nintendo_ds", "Nintendo DS", setOf("nds"), "#84CC16", ControlLayout.SIX_BUTTON)
     val psp = Console("psp", "Sony PSP", setOf("iso", "cso", "pbp"), "#C026D3", ControlLayout.PLAYSTATION)
+    val chip8 = Console("chip8", "Chip-8", setOf("ch8", "chip8", "c8"), "#10B981", ControlLayout.SIX_BUTTON)
 
     val all: List<Console> = listOf(
-        atari2600, nes, snes, n64, gameboy, gbc, gba,
+        chip8, atari2600, nes, snes, n64, gameboy, gbc, gba,
         genesis, masterSystem, gameGear, segaCd, playstation,
         dreamcast, arcade, nintendoDs, psp
     )
