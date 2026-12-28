@@ -10,12 +10,19 @@ import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.emudroid.databinding.ActivityGamePlayerBinding
+import com.emudroid.RetroArchLauncher
+import com.emudroid.emulator.CoreDownloader
 import com.emudroid.emulator.CoreFactory
 import com.emudroid.emulator.CoreResult
 import com.emudroid.emulator.EmulatorCore
+import com.emudroid.emulator.LibretroCore
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 
 class GamePlayerActivity : AppCompatActivity() {
     private lateinit var binding: ActivityGamePlayerBinding
@@ -29,6 +36,8 @@ class GamePlayerActivity : AppCompatActivity() {
     private val frameHandler = Handler(Looper.getMainLooper())
     private var frameRunnable: Runnable = Runnable { }
     private var isRunning = false
+    private var downloadDialog: AlertDialog? = null
+    private var downloadProgress: ProgressBar? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,7 +57,7 @@ class GamePlayerActivity : AppCompatActivity() {
 
         // ---------- Chip-8: emulação embutida (funciona agora, sem NDK) ----------
         if (console.id == "chip8") {
-            val result = CoreFactory.createFor(console)
+            val result = CoreFactory.createFor(this, console)
             core = if (result is CoreResult.CoreAvailable) result.core else null
             if (core != null) {
                 setupChip8Controls()
@@ -62,12 +71,12 @@ class GamePlayerActivity : AppCompatActivity() {
             return
         }
 
-        // ---------- Outros consoles: lançar no RetroArch (núcleos libretro) ----------
+        // ---------- Outros consoles: baixar núcleo .so do buildbot libretro ----------
         binding.textNoCore.visibility = View.GONE
         binding.emuDisplay.visibility = View.GONE
         binding.controlsPanel.visibility = View.GONE
 
-        launchViaRetroArch()
+        startDownloadAndLoad()
     }
 
     override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean {
@@ -97,12 +106,134 @@ class GamePlayerActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    /** Tenta abrir o jogo no RetroArch instalado no celular com o núcleo libretro do console. */
+    /** Inicia o download do núcleo .so e tenta carregá-lo. */
+    private fun startDownloadAndLoad() {
+        val consoleId = console.id
+        val file = CoreDownloader.coreFile(this, console)
+        if (file == null) {
+            showNoCoreError("Não há núcleo disponível para ${console.name}.")
+            return
+        }
+
+        if (file.exists()) {
+            // já baixado: tenta carregar
+            attemptLoadNativeCore()
+            return
+        }
+
+        // mostra dialog de download
+        showDownloadDialog()
+
+        // baixa em background
+        val job = GlobalScope.launch(Dispatchers.IO) {
+            try {
+                val resultFile = CoreDownloader.downloadIfNeeded(
+                    this@GamePlayerActivity,
+                    console,
+                    onProgress = { current, total ->
+                        // atualiza progresso (post para UI)
+                        Handler(Looper.getMainLooper()).post {
+                            downloadProgress?.let { pb ->
+                                if (total > 0) pb.max = total.toInt()
+                                pb.progress = current.toInt()
+                            }
+                        }
+                    }
+                )
+                Handler(Looper.getMainLooper()).post {
+                    downloadDialog?.dismiss()
+                    if (resultFile != null && resultFile.exists()) {
+                        attemptLoadNativeCore()
+                    } else {
+                        showDownloadFailed()
+                    }
+                }
+            } catch (e: Exception) {
+                Handler(Looper.getMainLooper()).post {
+                    downloadDialog?.dismiss()
+                    showDownloadFailed()
+                }
+            }
+        }
+    }
+
+    /** Tenta carregar o núcleo nativo já baixado. */
+    private fun attemptLoadNativeCore() {
+        val core = LibretroCore(this, console)
+        if (core.loadLibrary()) {
+            this.core = core
+            // tenta carregar o ROM pelo caminho (via JNI no futuro)
+            loadRomPath()
+        } else {
+            showNativeLoadFailed()
+        }
+    }
+
+    private fun loadRomPath() {
+        // No futuro, aqui chamaria retro_load_game(caminho do ROM) via JNI.
+        // Por enquanto, informa que o núcleo está carregado mas o binding JNI ainda precisa ser ajustado.
+        Toast.makeText(
+            this,
+            "Núcleo de ${console.name} carregado. O binding JNI para rodar o jogo ainda está em ajustes.",
+            Toast.LENGTH_LONG
+        ).show()
+        binding.textNoCore.text = "Núcleo ${console.name} carregado (.so). Aguardando binding JNI para rodar o jogo."
+        binding.textNoCore.visibility = View.VISIBLE
+    }
+
+    private fun showDownloadDialog() {
+        downloadProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        downloadProgress?.max = 100
+        downloadDialog = AlertDialog.Builder(this)
+            .setTitle("Baixando núcleo de ${console.name}")
+            .setMessage("Baixando o núcleo de emulação do buildbot oficial do libretro (32 bits).")
+            .setView(downloadProgress)
+            .setCancelable(false)
+            .setNegativeButton("Cancelar") { _, _ ->
+                downloadDialog = null
+                finish()
+            }
+            .show()
+    }
+
+    private fun showDownloadFailed() {
+        AlertDialog.Builder(this)
+            .setTitle("Falha ao baixar núcleo")
+            .setMessage(
+                "Não foi possível baixar o núcleo de ${console.name} do buildbot do libretro. " +
+                "Verifique sua internet e tente novamente, ou instale o RetroArch para jogar."
+            )
+            .setPositiveButton("Tentar RetroArch") { _, _ -> launchViaRetroArch() }
+            .setNegativeButton("Fechar") { _, _ -> finish() }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun showNativeLoadFailed() {
+        AlertDialog.Builder(this)
+            .setTitle("Núcleo não pôde ser carregado")
+            .setMessage(
+                "O núcleo de ${console.name} foi baixado, mas não pôde ser carregado nativamente. " +
+                "O binding JNI deste núcleo precisa ser implementado no código do app. " +
+                "Você pode tentar abrir o jogo pelo RetroArch instalado no celular."
+            )
+            .setPositiveButton("Tentar RetroArch") { _, _ -> launchViaRetroArch() }
+            .setNegativeButton("Fechar") { _, _ -> finish() }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun showNoCoreError(message: String) {
+        binding.textNoCore.text = message
+        binding.textNoCore.visibility = View.VISIBLE
+    }
+
+    /** Tenta abrir o jogo no RetroArch instalado no celular (fallback). */
     private fun launchViaRetroArch() {
         if (RetroArchLauncher.isInstalled(this)) {
             val ok = RetroArchLauncher.launch(this, console, RomFile(gameUri, gameName, console, 0, 0))
             if (ok) {
-                finish() // o RetroArch assume a tela
+                finish()
             } else {
                 showNotInstalled()
             }
@@ -116,7 +247,7 @@ class GamePlayerActivity : AppCompatActivity() {
             .setTitle("Instale o RetroArch")
             .setMessage(
                 "Para jogar ${console.name}, instale o RetroArch (Play Store ou F-Droid) " +
-                "e adicione o núcleo correspondente dentro dele. O EmuDroid abrirá o ROM automaticamente."
+                "e adicione o núcleo correspondente dentro dele."
             )
             .setPositiveButton("Instalar RetroArch") { _, _ ->
                 val store = Intent(

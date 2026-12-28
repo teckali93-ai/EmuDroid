@@ -46,27 +46,4 @@ interface EmulatorCore {
     fun release()
 }
 
-/** Resultado de uma tentativa de criar um núcleo para um jogo. */
-sealed class CoreResult {
-    object NoCoreAvailable : CoreResult()
-    data class CoreAvailable(val core: EmulatorCore) : CoreResult()
-    data class Error(val message: String) : CoreResult()
-}
-
-/**
- * Fabrica núcleos com base no console do jogo.
- * Núcleos em Kotlin puro (Chip-8) funcionam imediatamente.
- * Núcleos NDK (PS1, N64, etc.) retornam Error com aviso até serem implementados.
- */
-object CoreFactory {
-    fun createFor(console: Console): CoreResult {
-        return when (console.id) {
-            "chip8" -> CoreResult.CoreAvailable(Chip8Core())
-            else -> CoreResult.Error(
-                "Núcleo nativo para ${console.name} ainda não está embutido no app. " +
-                "Este console exige um núcleo compilado via Android NDK (C/C++). " +
-                "A estrutura está pronta: implemente EmulatorCore para esse console e registre aqui."
-            )
-        }
-    }
-}
+/** Resultado de uma tentativa de criar um núcleo para um jogo. Veja LibretroCore.CoreResult. */

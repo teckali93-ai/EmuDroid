@@ -3,7 +3,9 @@
     package="com.emudroid">
 
     <!-- O app acessa arquivos exclusivamente pelo Storage Access Framework
-         (seleção de pasta pelo usuário), sem exigir permissões de armazenamento. -->
+         (seleção de pasta pelo usuário), sem exigir permissões de armazenamento.
+         Precisa de internet para baixar núcleos de emulação (.so) do buildbot libretro. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="true"
